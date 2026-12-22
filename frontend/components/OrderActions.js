@@ -18,11 +18,14 @@ import ReceiptIcon from '@mui/icons-material/Receipt';
 import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import { useRouter } from 'next/router';
 
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+
 const OrderActions = ({ order, onViewDetails }) => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const router = useRouter();
   const [anchorEl, setAnchorEl] = useState(null);
+  const [reordering, setReordering] = useState(false);
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
 
   const handleMenuOpen = (event) => {
@@ -34,17 +37,48 @@ const OrderActions = ({ order, onViewDetails }) => {
   };
 
   const handleReorder = async () => {
-    try {
-      // Implement reorder functionality
-      // This would typically involve adding items back to cart
-      console.log('Reordering order:', order.id);
+    handleMenuClose();
 
-      // For now, show a message
+    if (!order || !order.id) {
       setSnackbar({
         open: true,
-        message: 'Reorder functionality coming soon!',
-        severity: 'info'
+        message: 'This order cannot be reordered because it is not available.',
+        severity: 'warning'
       });
+      return;
+    }
+
+    if (reordering) {
+      return;
+    }
+
+    setReordering(true);
+    try {
+      const response = await fetch(`${API_BASE}/api/orders/${order.id}/reorder`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' }
+      });
+
+      if (!response.ok) {
+        throw new Error(`Reorder request failed with status ${response.status}`);
+      }
+
+      const payload = await response.json().catch(() => null);
+      const newOrder = payload && (payload.order || payload);
+      const newOrderId = newOrder && newOrder.id;
+
+      setSnackbar({
+        open: true,
+        message: newOrderId
+          ? `A new order (${newOrder.external_id || newOrderId}) has been created from order ${order.external_id || order.id}.`
+          : 'Order items have been copied into a new order.',
+        severity: 'success'
+      });
+
+      if (newOrderId) {
+        router.push(`/orders/${newOrderId}`);
+      }
     } catch (error) {
       console.error('Error reordering:', error);
       setSnackbar({
@@ -52,8 +86,9 @@ const OrderActions = ({ order, onViewDetails }) => {
         message: 'Failed to reorder. Please try again.',
         severity: 'error'
       });
+    } finally {
+      setReordering(false);
     }
-    handleMenuClose();
   };
 
   const handleTrackOrder = () => {
@@ -185,7 +220,7 @@ const OrderActions = ({ order, onViewDetails }) => {
           horizontal: 'right',
         }}
       >
-        <MenuItem onClick={handleReorder} disabled={!canReorder}>
+        <MenuItem onClick={handleReorder} disabled={!canReorder || reordering}>
           <ListItemIcon>
             <ReplayIcon fontSize="small" />
           </ListItemIcon>
@@ -212,7 +247,7 @@ const OrderActions = ({ order, onViewDetails }) => {
         open={snackbar.open}
         autoHideDuration={4000}
         onClose={handleCloseSnackbar}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
       >
         <Alert onClose={handleCloseSnackbar} severity={snackbar.severity} sx={{ width: '100%' }}>
           {snackbar.message}
