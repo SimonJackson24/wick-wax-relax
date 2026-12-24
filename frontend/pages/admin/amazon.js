@@ -32,7 +32,6 @@ import {
   Sync as SyncIcon,
   CheckCircle as SuccessIcon,
   Error as ErrorIcon,
-  Warning as WarningIcon,
   Refresh as RefreshIcon,
   Assessment as ReportIcon,
 } from '@mui/icons-material';
