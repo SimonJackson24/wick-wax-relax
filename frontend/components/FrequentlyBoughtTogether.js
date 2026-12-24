@@ -1,10 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Box, Typography, Grid, Card, CardMedia, CardContent, Button,
-  IconButton, CircularProgress, Chip, Snackbar, Alert
+  Box, Typography, Card, CardMedia, CardContent, Button,
+  CircularProgress, Snackbar, Alert
 } from '@mui/material';
 import ShoppingCartIcon from '@mui/icons-material/ShoppingCart';
-import Link from 'next/link';
 import axios from 'axios';
 import { useCart } from './CartContext';
 

@@ -27,7 +27,6 @@ import { useCart } from './CartContext';
 import { useSubscription } from './SubscriptionContext';
 import CartDrawer from './CartDrawer';
 import Link from 'next/link';
-import Image from 'next/image';
 import { useRouter } from 'next/router';
 import SkipLink from './SkipLink';
 

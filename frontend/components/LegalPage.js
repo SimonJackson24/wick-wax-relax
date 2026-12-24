@@ -1,6 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
-import { Box, Typography, Container, Divider, useTheme } from '@mui/material';
+import { Box, Typography, Container, Divider } from '@mui/material';
 import Navigation from './Navigation';
 import Footer from './Footer';
 import SEOHead from './SEOHead';
