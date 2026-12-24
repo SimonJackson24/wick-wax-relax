@@ -5,9 +5,6 @@ import {
   Container,
   Typography,
   Grid,
-  Card,
-  CardContent,
-  CardMedia,
   Button,
   Box,
   Chip,
@@ -51,7 +48,6 @@ import StarRating from '../../components/StarRating';
 import ReviewList from '../../components/ReviewList';
 import ReviewForm from '../../components/ReviewForm';
 import { useCart } from '../../components/CartContext';
-import { useWishlist } from '../../components/WishlistContext';
 import { useAuth } from '../../components/AuthContext';
 import { useSubscription } from '../../components/SubscriptionContext';
 

@@ -18,7 +18,6 @@ import {
 } from '@mui/material';
 import {
   NavigateNext as NavigateNextIcon,
-  Sort as SortIcon,
   ViewList as ListIcon,
   ViewModule as GridIcon,
   FilterList as FilterIcon,

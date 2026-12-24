@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Container, Typography, Button, Accordion, AccordionSummary, AccordionDetails, Link as MuiLink } from '@mui/material';
+import { Box, Container, Typography, Button, Accordion, AccordionSummary, AccordionDetails } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import Link from 'next/link';
 import Navigation from '../components/Navigation';

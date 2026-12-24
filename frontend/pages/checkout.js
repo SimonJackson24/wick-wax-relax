@@ -21,8 +21,7 @@ import {
 } from '@mui/material';
 import {
   Wifi as OnlineIcon,
-  WifiOff as OfflineIcon,
-  ShoppingCart as CartIcon
+  WifiOff as OfflineIcon
 } from '@mui/icons-material';
 import axios from 'axios';
 import { useAuth } from '../components/AuthContext';
