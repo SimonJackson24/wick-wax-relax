@@ -4,8 +4,7 @@ import {
   DialogContent,
   DialogContentText,
   DialogActions,
-  Button,
-  Box
+  Button
 } from '@mui/material';
 import { Warning } from '@mui/icons-material';
 

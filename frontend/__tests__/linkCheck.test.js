@@ -1,5 +1,5 @@
 import React from 'react';
-import { execSync, spawnSync } from 'child_process';
+import { spawnSync } from 'child_process';
 
 /**
  * Link check — crawls every internal link on the storefront and fails on

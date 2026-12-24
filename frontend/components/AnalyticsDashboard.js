@@ -18,12 +18,10 @@ import {
   useMediaQuery,
 } from '@mui/material';
 import {
-  TrendingUp as TrendingUpIcon,
   People as PeopleIcon,
   ShoppingCart as OrdersIcon,
   AttachMoney as RevenueIcon,
   Inventory as InventoryIcon,
-  Assessment as AnalyticsIcon,
   Refresh as RefreshIcon,
   Download as DownloadIcon,
 } from '@mui/icons-material';

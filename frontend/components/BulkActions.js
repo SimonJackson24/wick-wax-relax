@@ -9,7 +9,6 @@ import {
   useTheme,
   useMediaQuery
 } from '@mui/material';
-import DeleteIcon from '@mui/icons-material/Delete';
 import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import LocalShippingIcon from '@mui/icons-material/LocalShipping';
 import { useOrderHistory } from './OrderHistoryContext';
