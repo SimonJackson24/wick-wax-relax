@@ -26,7 +26,6 @@ import {
 import {
   Edit as EditIcon,
   Warning as WarningIcon,
-  Inventory as InventoryIcon,
   Email as EmailIcon,
 } from '@mui/icons-material';
 import AdminLayout from '../../components/AdminLayout';
