@@ -12,8 +12,6 @@
 // SSRF: no user-controllable URL is fetched here — res.revalidate only
 // accepts a literal path from a fixed whitelist below.
 
-import { NextResponse } from 'next/server';
-
 // Pages that can be revalidated. Nothing outside this list.
 const REVALIDATABLE = new Set(['/', '/products', '/subscriptions']);
 

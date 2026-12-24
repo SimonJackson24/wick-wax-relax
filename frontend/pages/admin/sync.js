@@ -21,8 +21,7 @@ import {
   ListItemText,
   ListItemIcon,
   Divider,
-  Switch,
-  FormControlLabel,
+
 } from '@mui/material';
 import {
   ShoppingCart as AmazonIcon,
