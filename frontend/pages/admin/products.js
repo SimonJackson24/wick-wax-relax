@@ -24,8 +24,6 @@ import {
   Select,
   MenuItem,
   Grid,
-  Card,
-  CardContent,
   Alert,
   LinearProgress,
   Pagination,
@@ -40,13 +38,7 @@ import {
   Edit as EditIcon,
   Delete as DeleteIcon,
   Search as SearchIcon,
-  FilterList as FilterIcon,
-  MoreVert as MoreVertIcon,
-  Inventory as InventoryIcon,
-  Category as CategoryIcon,
   CloudUpload as UploadIcon,
-  Image as ImageIcon,
-  AddPhotoAlternate as AddPhotoIcon,
   QrCode as QrCodeIcon,
 } from '@mui/icons-material';
 import ClpLabelKit from '../../components/admin/ClpLabelKit';

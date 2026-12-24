@@ -26,8 +26,6 @@ import {
 } from 'recharts';
 import {
   Assessment as AssessmentIcon,
-  TrendingUp as TrendingUpIcon,
-  Inventory as InventoryIcon,
 } from '@mui/icons-material';
 import AdminLayout from '../../components/AdminLayout';
 import AdminProtectedRoute from '../../components/AdminProtectedRoute';
