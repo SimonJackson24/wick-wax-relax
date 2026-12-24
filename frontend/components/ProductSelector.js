@@ -20,13 +20,11 @@ import {
   LinearProgress,
   Collapse,
   IconButton,
-  Badge,
 } from '@mui/material';
 import {
   ExpandMore as ExpandMoreIcon,
   ExpandLess as ExpandLessIcon,
   LocalFlorist as ScentIcon,
-  ShoppingBag as ProductIcon,
 } from '@mui/icons-material';
 import axios from 'axios';
 

@@ -16,7 +16,6 @@ import {
   Accordion,
   AccordionSummary,
   AccordionDetails,
-  Divider,
   useTheme,
   useMediaQuery,
 } from '@mui/material';

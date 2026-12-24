@@ -26,7 +26,6 @@ import {
   CheckCircle as CheckIcon,
   Star as StarIcon,
   ShoppingCart as CartIcon,
-  Info as InfoIcon,
 } from '@mui/icons-material';
 import axios from 'axios';
 import { formatSubscriptionInterval, calculateSubscriptionSavings } from '../utils/subscriptionUtils';
