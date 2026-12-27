@@ -1,6 +1,6 @@
 # Wick Wax & Relax — Production Roadmap
 
-**Last updated:** 2026-06-02
+**Last updated:** 2026-12-27
 **Status legend:** `[ ]` pending · `[/]` in progress · `[x]` done · `[~]` deferred (with reason) · `[!]` blocked (with reason)
 **Task IDs:** `phase.workstream.task` — referenced from commits, PRs, and chat (e.g. "1.4 done")
 
@@ -45,8 +45,8 @@
 
 These are not "nice to have." They are the difference between running a business and personal liability waiting to happen. They are in scope of Phase 1 but called out here because they should never be deferred.
 
-- [ ] **N-1. CLP compliance** for scented candles (UK/EU Regulation (EC) 1223/2009): product entities carry CLP allergen disclosures, hazard pictograms, UFI code; rendered on PDP and packing slip. (Me, 2–3 days) — *see 1.6*
-- [ ] **N-2. WCAG 2.1 AA accessibility audit** with axe-core + manual NVDA/VoiceOver pass. (Me + You, 3–4 days) — *see 1.34*
+- [/] **N-1. CLP compliance** for scented candles (UK/EU Regulation (EC) 1223/2009): product entities carry CLP allergen disclosures, hazard pictograms, UFI code; rendered on PDP and packing slip. (Me, 2–3 days) — *see 1.6* — **in progress: product entities + PDP rendering done (`frontend/components/ClpDisclosure.js`, `frontend/pages/product/[id].js:437`, admin validation `backend/routes/admin.js:14-26`); packing-slip CLP block still missing**
+- [/] **N-2. WCAG 2.1 AA accessibility audit** with axe-core + manual NVDA/VoiceOver pass. (Me + You, 3–4 days) — *see 1.34* — **in progress: automated axe-core pass done (`frontend/__tests__/accessibility.test.js`, `frontend/jest.accessibility.js`, Lighthouse report in `frontend/lighthouse-accessibility-report.json`); manual NVDA/VoiceOver pass needs a human with screen readers**
 - [ ] **N-3. Returns Policy + 14-day cooling-off flow** (UK Consumer Contracts Regulations). (You/Me, 1 day) — *see 1.28*
 - [ ] **N-4. VAT registration + inclusive display** (mandatory at £90k turnover OR Amazon FBA OR EU/NI sales). (You/Me, 1–2 weeks) — *see 1.25*
 - [ ] **N-5. Public + product liability insurance** (~£200/yr combined). (You, 1 day quotes) — *see 1.33*
@@ -65,9 +65,9 @@ These are not "nice to have." They are the difference between running a business
 - [x] **1.3** Add a database seed runner that reads `migrations_meta` to know what's applied. (Me, 2 h) — **`scripts/seed.js` (new) reads `migrations_applied` table created by migration 017, validates all .sql files on disk have tracking rows, refuses with actionable error if any missing; spawns the existing `scripts/seed-demo-products.js` as a child process. New `db:seed` npm script in `backend/package.json:21`. End-to-end test: `node -c` clean, JSON valid, connection-error path produces actionable error.**
 - [ ] **1.4** Build a **CSV product import tool** (admin uploads CSV → validates → bulk insert/update products, variants, images, prices, inventory, categories, hierarchical categories, SEO). Re-runnable, idempotent. (Me, 1–2 d)
 - [ ] **1.5** **VAT-aware pricing display**: every price stored as exclusive + VAT rate; rendered inclusive for customers, exclusive for trade/admin, with VAT line on invoices. (Me, 1 d)
-- [ ] **1.6** **CLP compliance** for scented candles (allergen disclosures, hazard pictograms, UFI code on PDP + packing slip). (Me, 2–3 d) — **non-negotiable N-1**
-- [ ] **1.7** **Proper error pages** (404, 500, 503, maintenance) styled to brand. (Me, 4 h)
-- [ ] **1.8** **Structured logging upgrade**: JSON logs, correlation IDs, per-request tracing, log levels by env. (Me, 1 d)
+- [/] **1.6** **CLP compliance** for scented candles (allergen disclosures, hazard pictograms, UFI code on PDP + packing slip). (Me, 2–3 d) — **non-negotiable N-1** — **in progress: CLP fields on products (migrations 021/022), admin validation + paste-to-fill, PDP disclosure (`ClpDisclosure.js`), admin label kit (`ClpLabelKit.js`); packing-slip CLP block still missing (`pdfService.js` has invoice only)**
+- [/] **1.7** **Proper error pages** (404, 500, 503, maintenance) styled to brand. (Me, 4 h) — **in progress: branded 404 (`frontend/pages/404.js`) + 500 (`frontend/pages/_error.js`) done; 503/maintenance page still missing**
+- [/] **1.8** **Structured logging upgrade**: JSON logs, correlation IDs, per-request tracing, log levels by env. (Me, 1 d) — **in progress: JSON logs + env-driven levels + daily rotation done (`backend/services/logger.js`); correlation IDs / per-request tracing still missing**
 - [x] **1.9** **Real test coverage**: get `__tests__/` running against real Postgres + Redis; fix latent bugs. (Me, 2–3 d) — **DONE 2026-11-07: 100/100 tests, 7/7 suites, against real Postgres 15 + Redis 7 (Docker). Test harness now applies the REAL migrations (fake mini-schema deleted). 10 latent bugs found & fixed en route — see update log.**
 - [ ] **1.10** **End-to-end smoke test script**: login → add to cart → checkout → DB row → payment captured → order created → email sent. Runnable in CI and against a real deploy. (Me, 1 d)
 
@@ -85,7 +85,7 @@ These are not "nice to have." They are the difference between running a business
 ### <a id="1c"></a>1C. Shipping reality
 
 - [ ] **1.19** **Royal Mail sandbox test**: real API call → real label returned → real tracking events. (Me, 1 d)
-- [ ] **1.20** **Multiple shipping options**: Royal Mail 48, 24, Tracked 24, Tracked 48, Special Delivery (next-day guaranteed), collection point. Prices loaded from a `shipping_rates` table, configurable per region. (Me, 2 d)
+- [x] **1.20** **Multiple shipping options**: Royal Mail 48, 24, Tracked 24, Tracked 48, Special Delivery (next-day guaranteed), collection point. Prices loaded from a `shipping_rates` table, configurable per region. (Me, 2 d) — **`migrations/026_shipping_rates.sql` (table + seeded UK Royal Mail Tracked 48/24 + Special Delivery, per-zone UK/EU/WORLDWIDE, weight bands; note: the runner tracks migrations by FILENAME — `backend/init-db.js:63-74` — so the duplicate `026_` prefix shared with `026_review_photos.sql` is a pre-existing repo pattern and both files apply independently); `backend/services/shipping.js` (listRates/calculateShipping); charged into order totals at `backend/services/order.js:120`; admin CRUD at `backend/routes/shipping.js` + `frontend/pages/admin/shipping-rates.js`. Remaining services (RM 48/24 untracked, collection point) are admin-addable data rows**
 - [ ] **1.21** **Free-shipping threshold** as a real cart-subtotal rule with override per category. (Me, 4 h)
 - [ ] **1.22** **Shipping zones**: UK, EU, US, ROW. Different rates, different carrier services, different customs handling. (Me, 1 d)
 - [ ] **1.23** **Customs documentation**: for EU + ROW orders, generate commercial invoices, CN22/CN23 declarations, HS codes per product. (Me, 1 d)
@@ -94,15 +94,15 @@ These are not "nice to have." They are the difference between running a business
 
 - [ ] **1.24** **UK business registration** (sole trader via HMRC is fastest — same day). (You, 1 d)
 - [ ] **1.25** **VAT registration** (mandatory at £90k turnover OR Amazon FBA OR EU/NI sales). (You, 1–2 weeks) — **non-negotiable N-4**
-- [ ] **1.26** **Terms of Service** document (HTML, linked from footer). (You or lawyer, 1–2 d)
-- [ ] **1.27** **Privacy Policy** document (HTML, linked from footer + CookieConsent). (You or lawyer, 1 d)
+- [x] **1.26** **Terms of Service** document (HTML, linked from footer). (You or lawyer, 1–2 d) — **`frontend/pages/terms.js`, linked from `frontend/components/Footer.js:36`; legal review still recommended before launch**
+- [x] **1.27** **Privacy Policy** document (HTML, linked from footer + CookieConsent). (You or lawyer, 1 d) — **`frontend/pages/privacy.js`, linked from footer (`Footer.js:37`) and the CookieConsent banner (`CookieConsent.js:86`); legal review still recommended**
 - [ ] **1.28** **Returns Policy** (HTML, 14-day cooling-off flow for online sales). (You or lawyer, 4 h) — **non-negotiable N-3**
-- [ ] **1.29** **Shipping Policy** (HTML, linked from footer and product pages). (You or lawyer, 4 h)
-- [ ] **1.30** **Cookie Policy** (HTML, linked from CookieConsent banner). (You or lawyer, 2 h)
+- [/] **1.29** **Shipping Policy** (HTML, linked from footer and product pages). (You or lawyer, 4 h) — **in progress: `frontend/pages/shipping.js` written and linked from footer (`Footer.js:28`); product-page link still missing; legal review still recommended**
+- [x] **1.30** **Cookie Policy** (HTML, linked from CookieConsent banner). (You or lawyer, 2 h) — **`frontend/pages/cookies.js`, linked from footer (`Footer.js:38`) and now from the CookieConsent banner (`CookieConsent.js:87`, added this pass with `frontend/__tests__/cookieConsent.test.js`); legal review still recommended**
 - [ ] **1.31** **Modern Slavery Statement** (legally required for UK businesses >£36M turnover — placeholder is fine at launch). (You, 30 min)
 - [ ] **1.32** **ICO Data Controller registration** (£40/year). (You, 30 min)
 - [ ] **1.33** **Public liability + product liability insurance**. (You, 1 day quotes) — **non-negotiable N-5**
-- [ ] **1.34** **WCAG 2.1 AA accessibility audit** with axe-core + manual screen reader pass (NVDA on Windows, VoiceOver on Mac). (Me + You, 3–4 d) — **non-negotiable N-2**
+- [/] **1.34** **WCAG 2.1 AA accessibility audit** with axe-core + manual screen reader pass (NVDA on Windows, VoiceOver on Mac). (Me + You, 3–4 d) — **non-negotiable N-2** — **in progress: automated axe-core suite (`frontend/__tests__/accessibility.test.js`) + Lighthouse report done; manual NVDA/VoiceOver pass needs a human with screen readers**
 - [ ] **1.35** **Mobile UX audit at 360×640, 375×667, 414×896** on real devices. (Me + You, 2–3 d)
 
 ### <a id="1e"></a>1E. Operations and observability
@@ -119,12 +119,12 @@ These are not "nice to have." They are the difference between running a business
 - [ ] **1.45** **Runbook** for common incidents: "site is down", "payments failing", "emails not sending", "DB is slow", "Redis is down". (Me, 1 d)
 - [ ] **1.46** **CI/CD pipeline**: GitHub Actions → tests → build → push image → deploy staging → manual approval → deploy production. (Me, 1 d)
 - [ ] **1.47** **Rollback procedure** documented and tested (rollback to previous deploy within 5 min). (Me, 4 h)
-- [ ] **1.48** **Dependency scanning** in CI (npm audit, Dependabot, Snyk/Trivy). (Me, 4 h)
+- [x] **1.48** **Dependency scanning** in CI (npm audit, Dependabot, Snyk/Trivy). (Me, 4 h) — **`npm audit --audit-level moderate` runs in CI (`.github/workflows/ci.yml` security-scan job); Dependabot config added (`.github/dependabot.yml`, weekly npm + actions updates). Snyk/Trivy optional extras**
 - [ ] **1.49** **SAST** in CI (Semgrep, Bandit, ESLint security plugin). (Me, 4 h)
 
 ### <a id="1f"></a>1F. SEO, content, and conversion
 
-- [ ] **1.50** **SEO essentials**: sitemap.xml, robots.txt, canonical URLs, Open Graph + Twitter Card meta, structured data (Product, BreadcrumbList, Organization, LocalBusiness JSON-LD). (Me, 2 d)
+- [/] **1.50** **SEO essentials**: sitemap.xml, robots.txt, canonical URLs, Open Graph + Twitter Card meta, structured data (Product, BreadcrumbList, Organization, LocalBusiness JSON-LD). (Me, 2 d) — **in progress: dynamic sitemap (`frontend/pages/sitemap.xml.js`), canonical + OG + Twitter + Product/Organization/AggregateRating JSON-LD (`frontend/components/SEOHead.js`); root `/robots.txt` (only served at `/api/seo/robots.txt`) and BreadcrumbList/LocalBusiness JSON-LD still missing**
 - [ ] **1.51** **Google Search Console** setup + submission. (You, 30 min)
 - [ ] **1.52** **Google Business Profile** (if you have a physical location or stockist). (You, 30 min)
 - [ ] **1.53** **Google Analytics 4** (consent-gated via existing CookieConsent). (Me, 4 h)
@@ -136,10 +136,10 @@ These are not "nice to have." They are the difference between running a business
 - [ ] **1.59** **Homepage, About, Contact, FAQ pages** with real content (not lorem ipsum). (You, 1 week)
 - [ ] **1.60** **Abandoned cart recovery** (email 1h, 24h, 72h with 10% off on the last). (Me, 2 d)
 - [ ] **1.61** **Welcome email series** (immediate welcome + 10% off, day 3 product recs, day 7 reviews request). (Me + You, 1 d)
-- [ ] **1.62** **Review system upgrade**: review request email 7d post-delivery, photo reviews, verified-buyer badge, owner response. (Me, 1 d)
-- [ ] **1.63** **Product Q&A** (customers ask, owner/staff answer). (Me, 1 d)
-- [ ] **1.64** **Real-time inventory display** ("Only 3 left in stock" — urgency, conversion). (Me, 4 h)
-- [ ] **1.65** **Recently viewed products** (re-engagement). (Me, 4 h)
+- [/] **1.62** **Review system upgrade**: review request email 7d post-delivery, photo reviews, verified-buyer badge, owner response. (Me, 1 d) — **in progress: photo reviews + verified-buyer badge done (`backend/routes/products.js:113-221`, `migrations/026_review_photos.sql` — filename-tracked, see 1.20 note); 7d review-request email and owner response still missing**
+- [x] **1.63** **Product Q&A** (customers ask, owner/staff answer). (Me, 1 d) — **migration `025_product_qa.sql` + frontend `frontend/components/ProductQa.js`; backend routes added this pass in `backend/routes/products.js` (public GET, authed POST with rate limit, staff-only answer POST) — previously the component called an endpoint nothing served. Test: `backend/__tests__/routes/products-qa.test.js`**
+- [x] **1.64** **Real-time inventory display** ("Only 3 left in stock" — urgency, conversion). (Me, 4 h) — **`frontend/components/ProductBuyBox.js:183,344` ("Only {stock} left — selling fast") fed from the live product API; also on `frontend/components/home/HomeProductCard.js:174`**
+- [x] **1.65** **Recently viewed products** (re-engagement). (Me, 4 h) — **`frontend/components/RecentlyViewed.js` (localStorage strip), recorded on PDP (`frontend/pages/product/[id].js:102,130`) and rendered at `:661`**
 
 ### <a id="1g"></a>1G. Support and trust
 
@@ -166,7 +166,7 @@ These are not "nice to have." They are the difference between running a business
 ### Amazon
 
 - [ ] **2.1** Rewrite SP-API request signing to use **AWS Signature V4** (replace broken HMAC-SHA256). (Me, 3–5 d)
-- [ ] **2.2** **LWA token refresh** with retry + Redis-backed cache + 401-driven cache invalidation. (Me, 1–2 d)
+- [/] **2.2** **LWA token refresh** with retry + Redis-backed cache + 401-driven cache invalidation. (Me, 1–2 d) — **in progress: LWA refresh-token flow with expiry buffer exists (`backend/services/amazon.js:20-44`); Redis-backed cache + 401-driven invalidation still missing (token is in-memory only)**
 - [ ] **2.3** **Proper report polling** (poll `GET /reports/{id}` until `DONE`, then download, with exponential backoff). (Me, 1 d)
 - [ ] **2.4** **Per-SKU product mapping UI** in admin (map local variant → Amazon ASIN, FBA preference, condition, price override). (Me, 3–5 d)
 - [ ] **2.5** **Seed Amazon and Etsy channels** in `channels` table with real API keys. (Me, 2 h)
@@ -681,6 +681,32 @@ Append a new entry here every time the roadmap is updated (task completed, new t
             page scaffolds, observability, WCAG audit, conversion
             mechanics. CSV import deferred until Simon has a catalogue
             spreadsheet.
+
+2026-12-27  ROADMAP RECONCILIATION PASS (verified against code, not
+            memory). Ticked what the code already does: 1.20 (shipping
+            rates table + service + order-total wiring), 1.26/1.27/1.30
+            (legal pages + footer/consent links), 1.48 (npm audit in CI
+            + new .github/dependabot.yml), 1.64 (stock urgency in buy
+            box), 1.65 (recently-viewed strip). Completed 1.30's last
+            gap: CookieConsent banner now links /cookies (new test
+            frontend/__tests__/cookieConsent.test.js). Marked in
+            progress [/] with the exact remaining gap: N-1/1.6 (packing
+            slip), N-2/1.34 (manual screen-reader pass), 1.7 (503/
+            maintenance), 1.8 (correlation IDs), 1.29 (PDP link), 1.50
+            (root robots.txt, BreadcrumbList), 1.62 (request email,
+            owner response), 2.2 (Redis token cache). Fixed 1.63: the
+            backend Q&A routes were missing while the frontend
+            ProductQa.js already called them — routes added in
+            backend/routes/products.js with test
+            backend/__tests__/routes/products-qa.test.js. Also noted:
+            the migrations dir carries duplicate numeric prefixes
+            (007/009/010/022/026/027/028/029) — harmless because the
+            runner tracks by filename, but a future renumber pass must
+            also update migrations_applied rows or the runner will
+            refuse. Everything
+            else remains genuinely pending —
+            most of it owner/business work (VAT, insurance, photography,
+            DNS, provider accounts) or unbuilt features.
 ```
 
 ---

@@ -1,0 +1,17 @@
+# Roadmap 1.48 — dependency scanning in CI.
+# npm audit already runs in .github/workflows/ci.yml (security-scan job);
+# Dependabot adds scheduled + PR-time version/update scanning on top.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/backend"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "npm"
+    directory: "/frontend"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"

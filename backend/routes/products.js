@@ -223,6 +223,167 @@ router.post('/:id/reviews', authenticateToken, reviewSubmissionLimiter, [
   }
 });
 
+// Product Q&A (roadmap 1.63). Anyone reads; logged-in shoppers ask;
+// staff answer (badged on the PDP). Tables from migration 025.
+const questionSubmissionLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 10,                  // 10 questions per hour per user
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many questions submitted, please try again later' },
+  keyGenerator: (req) => (req.user && req.user.userId) ? String(req.user.userId) : req.ip
+});
+
+router.get('/:id/questions', [
+  param('id').isUUID()
+], async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ error: 'Invalid product id' });
+    }
+    const productId = req.params.id;
+
+    const questionsResult = await query(`
+      SELECT q.id, q.question, q.author_name, q.created_at,
+             COALESCE(NULLIF(q.author_name, ''), u.first_name, 'Customer') AS author_display
+        FROM product_questions q
+        LEFT JOIN users u ON u.id = q.user_id
+       WHERE q.product_id = ?
+       ORDER BY q.created_at DESC
+       LIMIT 100
+    `, [productId]);
+
+    if (questionsResult.rows.length === 0) {
+      return res.json({ questions: [] });
+    }
+
+    const answersResult = await query(`
+      SELECT a.id, a.question_id, a.answer, a.is_staff, a.created_at
+        FROM product_answers a
+       WHERE a.question_id = ANY($1)
+       ORDER BY a.created_at ASC
+    `, [questionsResult.rows.map((q) => q.id)]);
+
+    const answersByQuestion = new Map();
+    for (const a of answersResult.rows) {
+      if (!answersByQuestion.has(a.question_id)) answersByQuestion.set(a.question_id, []);
+      answersByQuestion.get(a.question_id).push({
+        id: a.id,
+        answer: a.answer,
+        isStaff: a.is_staff,
+        createdAt: a.created_at,
+      });
+    }
+
+    const questions = questionsResult.rows.map((q) => ({
+      id: q.id,
+      question: q.question,
+      authorName: q.author_display,
+      createdAt: q.created_at,
+      answers: answersByQuestion.get(q.id) || [],
+    }));
+
+    res.json({ questions });
+  } catch (error) {
+    console.error('Error fetching questions:', error);
+    res.status(500).json({ error: 'Failed to fetch questions' });
+  }
+});
+
+router.post('/:id/questions', authenticateToken, questionSubmissionLimiter, [
+  param('id').isUUID(),
+  body('question').isString().trim().isLength({ min: 5, max: 500 })
+], async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ error: 'Question must be 5-500 characters' });
+    }
+    const productId = req.params.id;
+    const userId = req.user.userId;
+    const question = req.body.question.trim();
+
+    // The product must exist and be purchasable — no asking about
+    // archived or unknown products.
+    const productResult = await query(
+      `SELECT id FROM products WHERE id = ? AND status = 'ACTIVE'`,
+      [productId]
+    );
+    if (productResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Product not found' });
+    }
+
+    const userResult = await query(
+      `SELECT COALESCE(first_name, '') AS first_name FROM users WHERE id = ?`,
+      [userId]
+    );
+    const authorName = userResult.rows[0]?.first_name || null;
+
+    const inserted = await query(`
+      INSERT INTO product_questions (product_id, user_id, author_name, question)
+      VALUES (?, ?, ?, ?)
+      RETURNING id, question, author_name, created_at
+    `, [productId, userId, authorName, question]);
+
+    const row = inserted.rows[0];
+    res.status(201).json({
+      id: row.id,
+      question: row.question,
+      authorName: row.author_name || 'Customer',
+      createdAt: row.created_at,
+      answers: [],
+    });
+  } catch (error) {
+    console.error('Error submitting question:', error);
+    res.status(500).json({ error: 'Failed to submit question' });
+  }
+});
+
+// Staff answer a question (owner/staff badged on the PDP).
+router.post('/:id/questions/:questionId/answers', authenticateToken, [
+  param('id').isUUID(),
+  param('questionId').isUUID(),
+  body('answer').isString().trim().isLength({ min: 1, max: 2000 })
+], async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ error: 'Answer must be 1-2000 characters' });
+    }
+    if (!req.user.isAdmin) {
+      return res.status(403).json({ error: 'Staff access required' });
+    }
+
+    const { id: productId, questionId } = req.params;
+
+    const questionResult = await query(
+      `SELECT id FROM product_questions WHERE id = ? AND product_id = ?`,
+      [questionId, productId]
+    );
+    if (questionResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Question not found' });
+    }
+
+    const inserted = await query(`
+      INSERT INTO product_answers (question_id, user_id, answer, is_staff)
+      VALUES (?, ?, ?, TRUE)
+      RETURNING id, answer, is_staff, created_at
+    `, [questionId, req.user.userId, req.body.answer.trim()]);
+
+    const row = inserted.rows[0];
+    res.status(201).json({
+      id: row.id,
+      answer: row.answer,
+      isStaff: row.is_staff,
+      createdAt: row.created_at,
+    });
+  } catch (error) {
+    console.error('Error submitting answer:', error);
+    res.status(500).json({ error: 'Failed to submit answer' });
+  }
+});
+
 router.get('/', async (req, res) => {
   try {
     // Storefront: ACTIVE products only; commerce fields power the PDP's

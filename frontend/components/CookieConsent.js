@@ -83,7 +83,8 @@ export default function CookieConsent() {
       <Typography variant="body2" sx={{ mb: 2 }}>
         We use essential cookies to make the site work. With your consent we also use analytics and
         marketing cookies. You can change your choice at any time. See our{' '}
-        <Link href="/privacy" underline="always">privacy policy</Link>.
+        <Link href="/privacy" underline="always">privacy policy</Link> and{' '}
+        <Link href="/cookies" underline="always">cookie policy</Link>.
       </Typography>
 
       <Box sx={{ display: 'grid', gap: 1, mb: 2 }}>
