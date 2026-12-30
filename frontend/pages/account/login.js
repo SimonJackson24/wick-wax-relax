@@ -41,8 +41,12 @@ export default function Login() {
       const result = await login(formData.email, formData.password);
 
       if (result.success) {
-        // Redirect to home or intended page
-        const returnUrl = router.query.returnUrl || '/';
+        // Redirect to home or intended page. Only follow returnUrl when it is
+        // a relative path: values like '//evil.example' or 'https://evil.example'
+        // would send the freshly authenticated user to an external site.
+        const requested = router.query.returnUrl;
+        const returnUrl =
+          typeof requested === 'string' && /^\/(?!\/)/.test(requested) ? requested : '/';
         router.push(returnUrl);
       } else {
         setError(result.error);
