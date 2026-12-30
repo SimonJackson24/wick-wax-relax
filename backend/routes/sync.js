@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const syncService = require('../services/syncService');
 const { body, validationResult, query } = require('express-validator');
+const jwt = require('jsonwebtoken');
 
 // JWT authentication middleware
 function authenticateToken(req, res, next) {
@@ -38,7 +39,8 @@ function requireAdmin(req, res, next) {
 // Sync inventory across all channels
 router.post('/inventory', authenticateToken, requireAdmin, [
   body('autoSync').optional().isBoolean(),
-  body('channels').optional().isArray()
+  body('channels').optional().isArray(),
+  body('channels.*').isIn(['AMAZON', 'ETSY'])
 ], async (req, res) => {
   try {
     const errors = validationResult(req);
@@ -71,6 +73,7 @@ router.post('/inventory', authenticateToken, requireAdmin, [
 // Sync orders from external channels
 router.post('/orders', authenticateToken, requireAdmin, [
   body('channels').optional().isArray(),
+  body('channels.*').isIn(['AMAZON', 'ETSY']),
   body('since').optional().isISO8601()
 ], async (req, res) => {
   try {
@@ -104,6 +107,7 @@ router.post('/orders', authenticateToken, requireAdmin, [
 // Sync specific product across channels
 router.post('/product/:variantId', authenticateToken, requireAdmin, [
   body('channels').isArray(),
+  body('channels.*').isIn(['AMAZON', 'ETSY']),
   body('targetQuantity').optional().isInt({ min: 0 })
 ], async (req, res) => {
   try {
@@ -133,7 +137,11 @@ router.post('/product/:variantId', authenticateToken, requireAdmin, [
     // Sync to each specified channel
     for (const channelName of channels) {
       try {
-        const service = syncService.channels[channelName];
+        // SECURITY: only own properties of the channel map may be selected —
+        // never prototype keys like `constructor` or `__proto__`.
+        const service = Object.prototype.hasOwnProperty.call(syncService.channels, channelName)
+          ? syncService.channels[channelName]
+          : undefined;
         if (!service) {
           results.push({
             channel: channelName,
