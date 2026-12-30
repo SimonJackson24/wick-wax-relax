@@ -1,5 +1,5 @@
 const express = require('express');
-const { query, validationResult } = require('express-validator');
+const { query, param, body, validationResult } = require('express-validator');
 const jwt = require('jsonwebtoken');
 const seoService = require('../services/seoService');
 
@@ -37,12 +37,57 @@ function requireAdmin(req, res, next) {
   next();
 }
 
+// SSRF guard: reject URLs that point at internal/private hosts. Applied to
+// every user-supplied URL before it is stored or processed.
+function isPublicHttpUrl(value) {
+  let parsed;
+  try {
+    parsed = new URL(value);
+  } catch (err) {
+    return false;
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+
+  const host = parsed.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  if (
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
+    host.endsWith('.intranet')
+  ) {
+    return false;
+  }
+
+  // IPv4 private/reserved ranges
+  const v4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (v4) {
+    const a = Number(v4[1]);
+    const b = Number(v4[2]);
+    if (a === 0 || a === 10 || a === 127) return false;
+    if (a === 169 && b === 254) return false; // link-local (incl. cloud metadata)
+    if (a === 172 && b >= 16 && b <= 31) return false;
+    if (a === 192 && b === 168) return false;
+    if (a >= 224) return false; // multicast/reserved
+    return true;
+  }
+
+  // IPv6 unspecified/loopback/unique-local/link-local
+  if (host.includes(':')) {
+    if (host === '::' || host === '::1' || host.startsWith('::ffff:')) return false;
+    const firstHextet = host.split(':')[0];
+    if (/^(fe[89ab]|f[cd])[0-9a-f]*$/i.test(firstHextet)) return false;
+  }
+
+  return true;
+}
+
 // ===== PUBLIC SEO ENDPOINTS =====
 
 // Get meta tags for a page
 router.get('/meta/:pageType/:id?', [
-  query('pageType').isIn(['product', 'category', 'blog', 'home', 'about', 'contact']),
-  query('id').optional()
+  param('pageType').isIn(['product', 'category', 'blog', 'home', 'about', 'contact']),
+  param('id').optional()
 ], async (req, res) => {
   try {
     const errors = validationResult(req);
@@ -173,8 +218,8 @@ router.get('/robots.txt', (req, res) => {
 
 // SEO analysis for a page
 router.post('/analyze', authenticateToken, requireAdmin, [
-  query('url').isURL(),
-  query('content').optional().isObject()
+  body('url').isURL().custom(isPublicHttpUrl),
+  body('content').optional().isObject()
 ], async (req, res) => {
   try {
     const errors = validationResult(req);
@@ -205,8 +250,8 @@ router.get('/report', authenticateToken, requireAdmin, async (req, res) => {
 
 // Check for duplicate content
 router.post('/duplicate-check', authenticateToken, requireAdmin, [
-  query('content').isString(),
-  query('threshold').optional().isFloat({ min: 0, max: 1 })
+  body('content').isString(),
+  body('threshold').optional().isFloat({ min: 0, max: 1 })
 ], async (req, res) => {
   try {
     const errors = validationResult(req);
@@ -226,7 +271,7 @@ router.post('/duplicate-check', authenticateToken, requireAdmin, [
 
 // Generate SEO-friendly URL slug
 router.post('/generate-slug', [
-  query('text').isString().isLength({ min: 1, max: 200 })
+  body('text').isString().isLength({ min: 1, max: 200 })
 ], async (req, res) => {
   try {
     const errors = validationResult(req);
@@ -246,8 +291,14 @@ router.post('/generate-slug', [
 
 // Get SEO recommendations for content
 router.post('/recommendations', authenticateToken, requireAdmin, [
-  query('content').isObject(),
-  query('pageType').optional().isString()
+  body('content').isObject(),
+  body('content.title').optional().isString(),
+  body('content.description').optional().isString(),
+  body('content.content').optional().isString(),
+  body('content.keywords').optional().isArray(),
+  body('content.image').optional().isString(),
+  body('content.headings').optional().isArray(),
+  body('pageType').optional().isString()
 ], async (req, res) => {
   try {
     const errors = validationResult(req);
@@ -345,8 +396,8 @@ router.post('/recommendations', authenticateToken, requireAdmin, [
 
 // Bulk SEO analysis for multiple pages
 router.post('/bulk-analysis', authenticateToken, requireAdmin, [
-  query('urls').isArray({ min: 1, max: 50 }),
-  query('urls.*').isURL()
+  body('urls').isArray({ min: 1, max: 50 }),
+  body('urls.*').isURL().custom(isPublicHttpUrl)
 ], async (req, res) => {
   try {
     const errors = validationResult(req);
@@ -470,9 +521,9 @@ router.get('/settings', authenticateToken, requireAdmin, async (req, res) => {
 
 // Update SEO settings
 router.put('/settings', authenticateToken, requireAdmin, [
-  query('siteName').optional().isString().isLength({ min: 1, max: 100 }),
-  query('siteDescription').optional().isString().isLength({ min: 1, max: 300 }),
-  query('baseUrl').optional().isURL()
+  body('siteName').optional().isString().isLength({ min: 1, max: 100 }),
+  body('siteDescription').optional().isString().isLength({ min: 1, max: 300 }),
+  body('baseUrl').optional().isURL()
 ], async (req, res) => {
   try {
     const errors = validationResult(req);
