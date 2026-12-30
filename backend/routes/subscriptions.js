@@ -219,8 +219,7 @@ router.patch('/:subscriptionId', authenticateToken, [
   body('planId').optional().isUUID(),
   body('productId').optional().isUUID(),
   body('variantId').optional().isUUID(),
-  body('shippingAddress').optional().isObject(),
-  body('status').optional().isIn(['ACTIVE', 'PAUSED'])
+  body('shippingAddress').optional().isObject()
 ], async (req, res) => {
   try {
     const errors = validationResult(req);
@@ -231,8 +230,10 @@ router.patch('/:subscriptionId', authenticateToken, [
     const { subscriptionId } = req.params;
     // SECURITY: Whitelist permitted update fields so a user cannot patch
     // arbitrary columns (userId, pricing, billing dates) on their subscription.
+    // 'status' is deliberately excluded: status may only change through the
+    // dedicated pause/resume/cancel routes, never via a direct PATCH.
     const updateData = pickAllowedFields(req.body, [
-      'planId', 'productId', 'variantId', 'shippingAddress', 'status'
+      'planId', 'productId', 'variantId', 'shippingAddress'
     ]);
 
     // Validate shipping address if provided

@@ -184,6 +184,8 @@ test('PATCH /:subscriptionId passes only permitted fields to updateSubscription'
     user: { userId: UUID_A },
     params: { subscriptionId: UUID_B },
     body: {
+      // status must NOT be patchable here: it may only change through the
+      // dedicated pause/resume/cancel routes.
       status: 'PAUSED',
       shippingAddress: {
         full_name: 'Jane Doe',
@@ -205,8 +207,8 @@ test('PATCH /:subscriptionId passes only permitted fields to updateSubscription'
 
   assert.equal(serviceCalls.length, 1);
   const { data, subscriptionId, userId } = serviceCalls[0];
-  assert.deepEqual(Object.keys(data).sort(), ['shippingAddress', 'status']);
-  assert.equal(data.status, 'PAUSED');
+  assert.deepEqual(Object.keys(data).sort(), ['shippingAddress']);
+  assert.equal(data.status, undefined);
   assert.equal(subscriptionId, UUID_B);
   assert.equal(userId, UUID_A);
   assert.equal(res.statusCode, 200);
