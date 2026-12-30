@@ -2,6 +2,7 @@ const express = require('express');
 const { query } = require('../config/database');
 const { body, param, validationResult } = require('express-validator');
 const { cacheMiddleware, cacheKeys, invalidateCache } = require('../middleware/cache');
+const { authenticateToken, requireAdmin } = require('../middleware/auth');
 const databaseOptimizationService = require('../services/databaseOptimizationService');
 
 const router = express.Router();
@@ -142,7 +143,8 @@ router.get('/categories/all', cacheMiddleware(3600, cacheKeys.categories), async
 });
 
 // Create product - INVALIDATE CACHE
-router.post('/', async (req, res) => {
+// SECURITY: mutating route — admin-only (same gate as categories.js).
+router.post('/', authenticateToken, requireAdmin, async (req, res) => {
   try {
     // Product creation logic here...
 
@@ -157,7 +159,8 @@ router.post('/', async (req, res) => {
 });
 
 // Update product - INVALIDATE CACHE
-router.put('/:id', async (req, res) => {
+// SECURITY: mutating route — admin-only (same gate as categories.js).
+router.put('/:id', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
 
