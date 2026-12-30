@@ -240,16 +240,9 @@ router.get('/download/:fileName', authenticateToken, async (req, res) => {
     const userId = req.user.userId;
     const isAdmin = req.user.isAdmin;
 
-    // Security check - ensure user can only download their own files or admin can download any
-    const tempDir = path.join(__dirname, '../temp');
-    const filePath = path.join(tempDir, fileName);
-
-    // Check if file exists
-    if (!fs.existsSync(filePath)) {
-      return res.status(404).json({ error: 'File not found' });
-    }
-
-    // Basic security - check filename format
+    // Basic security - check filename format FIRST, before the name is
+    // joined into a filesystem path or stat'd. The patterns are anchored
+    // and exclude path separators, so a validated name cannot escape tempDir.
     const allowedPatterns = [
       /^invoice-[a-f0-9-]+\.pdf$/,
       /^orders-export-\d+\.csv$/,
@@ -260,6 +253,34 @@ router.get('/download/:fileName', authenticateToken, async (req, res) => {
     const isValidFileName = allowedPatterns.some(pattern => pattern.test(fileName));
     if (!isValidFileName) {
       return res.status(403).json({ error: 'Invalid file name' });
+    }
+
+    // Security check - ensure user can only download their own files or admin can download any
+    const invoiceMatch = fileName.match(/^invoice-([a-f0-9-]+)\.pdf$/);
+    if (invoiceMatch) {
+      if (!isAdmin) {
+        // The filename embeds the order's external_id; only the order's
+        // owner (or an admin) may download the invoice.
+        const orderCheck = await query('SELECT user_id FROM orders WHERE external_id = ?', [invoiceMatch[1]]);
+        if (orderCheck.rows.length === 0) {
+          return res.status(404).json({ error: 'File not found' });
+        }
+        if (!orderCheck.rows.some(row => row.user_id === userId)) {
+          return res.status(403).json({ error: 'Access denied' });
+        }
+      }
+    } else if (!isAdmin) {
+      // CSV exports are bulk/admin artefacts and their filenames do not
+      // encode ownership, so only admins may download them.
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const tempDir = path.join(__dirname, '../temp');
+    const filePath = path.join(tempDir, fileName);
+
+    // Check if file exists
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({ error: 'File not found' });
     }
 
     // Determine content type
