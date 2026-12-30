@@ -2,6 +2,37 @@ const express = require('express');
 const router = express.Router();
 const hierarchicalCategoriesService = require('../services/hierarchicalCategories');
 const productService = require('../services/product');
+const { authenticateToken, requireAdmin } = require('../middleware/auth');
+
+// Every mutating route in this file is admin-only. authenticateToken
+// verifies the sign-in (JWT header or httpOnly cookie); requireAdmin
+// enforces the role. Shared middleware from middleware/auth.js — the
+// single source of truth for these checks.
+const adminOnly = [authenticateToken, requireAdmin];
+
+// Field allow-lists: only these keys from req.body are ever passed to the
+// services, so a caller cannot smuggle in fields the endpoint should not
+// accept (id, status flags, etc.).
+const HIERARCHICAL_CATEGORY_FIELDS = [
+  'name', 'slug', 'description', 'image_url', 'parent_id',
+  'level', 'display_order', 'meta_title', 'meta_description',
+];
+const HIERARCHICAL_CATEGORY_UPDATE_FIELDS = [
+  ...HIERARCHICAL_CATEGORY_FIELDS, 'is_active',
+];
+const LEGACY_CATEGORY_FIELDS = [
+  'name', 'slug', 'description', 'parent_id', 'display_order',
+];
+
+function pickCategoryFields(body, fields) {
+  const picked = {};
+  for (const field of fields) {
+    if (body && Object.prototype.hasOwnProperty.call(body, field)) {
+      picked[field] = body[field];
+    }
+  }
+  return picked;
+}
 
 // Get all hierarchical categories
 router.get('/hierarchical', async (req, res) => {
@@ -87,9 +118,9 @@ router.get('/hierarchical/filters', async (req, res) => {
 });
 
 // Create new category (admin only)
-router.post('/hierarchical', async (req, res) => {
+router.post('/hierarchical', adminOnly, async (req, res) => {
   try {
-    const categoryData = req.body;
+    const categoryData = pickCategoryFields(req.body, HIERARCHICAL_CATEGORY_FIELDS);
     const category = await hierarchicalCategoriesService.createCategory(categoryData);
     res.status(201).json({ category });
   } catch (error) {
@@ -99,10 +130,10 @@ router.post('/hierarchical', async (req, res) => {
 });
 
 // Update category (admin only)
-router.put('/hierarchical/:id', async (req, res) => {
+router.put('/hierarchical/:id', adminOnly, async (req, res) => {
   try {
     const { id } = req.params;
-    const categoryData = req.body;
+    const categoryData = pickCategoryFields(req.body, HIERARCHICAL_CATEGORY_UPDATE_FIELDS);
     const category = await hierarchicalCategoriesService.updateCategory(id, categoryData);
     res.json({ category });
   } catch (error) {
@@ -115,7 +146,7 @@ router.put('/hierarchical/:id', async (req, res) => {
 });
 
 // Delete category (admin only)
-router.delete('/hierarchical/:id', async (req, res) => {
+router.delete('/hierarchical/:id', adminOnly, async (req, res) => {
   try {
     const { id } = req.params;
     await hierarchicalCategoriesService.deleteCategory(id);
@@ -130,7 +161,7 @@ router.delete('/hierarchical/:id', async (req, res) => {
 });
 
 // Add product to category (admin only)
-router.post('/hierarchical/product/:productId/category/:categoryId', async (req, res) => {
+router.post('/hierarchical/product/:productId/category/:categoryId', adminOnly, async (req, res) => {
   try {
     const { productId, categoryId } = req.params;
     await hierarchicalCategoriesService.addProductToCategory(productId, categoryId);
@@ -142,7 +173,7 @@ router.post('/hierarchical/product/:productId/category/:categoryId', async (req,
 });
 
 // Remove product from category (admin only)
-router.delete('/hierarchical/product/:productId/category/:categoryId', async (req, res) => {
+router.delete('/hierarchical/product/:productId/category/:categoryId', adminOnly, async (req, res) => {
   try {
     const { productId, categoryId } = req.params;
     await hierarchicalCategoriesService.removeProductFromCategory(productId, categoryId);
@@ -154,7 +185,7 @@ router.delete('/hierarchical/product/:productId/category/:categoryId', async (re
 });
 
 // Update product categories (admin only)
-router.put('/hierarchical/product/:productId/categories', async (req, res) => {
+router.put('/hierarchical/product/:productId/categories', adminOnly, async (req, res) => {
   try {
     const { productId } = req.params;
     const { categoryIds } = req.body;
@@ -167,7 +198,7 @@ router.put('/hierarchical/product/:productId/categories', async (req, res) => {
 });
 
 // Migrate existing categories to new hierarchy (admin only)
-router.post('/hierarchical/migrate', async (req, res) => {
+router.post('/hierarchical/migrate', adminOnly, async (req, res) => {
   try {
     await hierarchicalCategoriesService.migrateExistingCategories();
     res.json({ success: true, message: 'Migration completed successfully' });
@@ -191,9 +222,9 @@ router.get('/', async (req, res) => {
 });
 
 // Create category (legacy)
-router.post('/', async (req, res) => {
+router.post('/', adminOnly, async (req, res) => {
   try {
-    const categoryData = req.body;
+    const categoryData = pickCategoryFields(req.body, LEGACY_CATEGORY_FIELDS);
     const category = await productService.createCategory(categoryData);
     res.status(201).json({ category });
   } catch (error) {
@@ -203,10 +234,10 @@ router.post('/', async (req, res) => {
 });
 
 // Update category (legacy)
-router.put('/:id', async (req, res) => {
+router.put('/:id', adminOnly, async (req, res) => {
   try {
     const { id } = req.params;
-    const categoryData = req.body;
+    const categoryData = pickCategoryFields(req.body, LEGACY_CATEGORY_FIELDS);
     const category = await productService.updateCategory(id, categoryData);
     res.json({ category });
   } catch (error) {
@@ -219,7 +250,7 @@ router.put('/:id', async (req, res) => {
 });
 
 // Delete category (legacy)
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', adminOnly, async (req, res) => {
   try {
     const { id } = req.params;
     await productService.deleteCategory(id);
