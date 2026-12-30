@@ -33,7 +33,7 @@ jobs:
       run: npm run test:prod
 
     - name: Upload coverage reports
-      uses: codecov/codecov-action@v3
+      uses: codecov/codecov-action@v7
       with:
         file: ./backend/coverage/lcov.info
         flags: backend
@@ -68,7 +68,7 @@ jobs:
       run: npm run build
 
     - name: Upload coverage reports
-      uses: codecov/codecov-action@v3
+      uses: codecov/codecov-action@v7
       with:
         file: ./frontend/coverage/lcov.info
         flags: frontend
