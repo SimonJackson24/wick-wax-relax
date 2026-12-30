@@ -289,6 +289,18 @@ router.get('/:id/tracking', authenticateToken, [
     }
 
     const { id } = req.params;
+
+    // SECURITY: IDOR check — verify the order belongs to the caller (or they
+    // are an admin) before returning tracking data. Same pattern as
+    // GET /:id and POST /:id/tracking/refresh.
+    const owner = await query('SELECT user_id FROM orders WHERE id = ?', [id]);
+    if (owner.rows.length === 0) {
+      return res.status(404).json({ error: 'Order not found' });
+    }
+    if (owner.rows[0].user_id !== req.user.userId && !req.user.isAdmin) {
+      return res.status(403).json({ error: 'Access denied to this order' });
+    }
+
     const trackingInfo = await orderService.getTrackingInfo(id);
 
     res.json(trackingInfo);
