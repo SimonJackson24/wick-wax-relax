@@ -1,10 +1,67 @@
 const crypto = require('crypto');
 const { query, getClient } = require('../config/database');
 
+// Keys whose values must never be sent to the browser in plaintext.
+const SENSITIVE_KEYS = [
+  'amazon_api_key', 'amazon_client_secret',
+  'etsy_api_key', 'etsy_shared_secret',
+  'revolut_api_key', 'revolut_webhook_secret',
+  'smtp_password', 'email_password'
+];
+
+// Placeholder returned to clients in place of a sensitive value. When a client
+// sends this exact value back on update, the server treats it as "unchanged"
+// and does not overwrite the stored secret.
+const MASK_PLACEHOLDER = '********';
+
 class SettingsService {
   constructor() {
     this.encryptionKey = process.env.SETTINGS_ENCRYPTION_KEY || 'your-32-character-encryption-key-here';
     this.algorithm = 'aes-256-gcm';
+  }
+
+  // Is this key one whose value must be masked before leaving the server?
+  isSensitiveKey(key) {
+    return SENSITIVE_KEYS.includes(key);
+  }
+
+  // Is this an incoming value that is just the mask placeholder (i.e. the
+  // client did not change the field)?
+  isMaskedValue(value) {
+    return value === MASK_PLACEHOLDER;
+  }
+
+  // Replace a sensitive setting's plaintext value with the mask placeholder
+  // and expose whether a value is set, so the UI can show state without the
+  // secret. Non-sensitive settings pass through untouched.
+  maskSettingForClient(setting) {
+    if (!setting || !this.isSensitiveKey(setting.key)) {
+      return setting;
+    }
+    return {
+      ...setting,
+      value: MASK_PLACEHOLDER,
+      isSet: !!setting.value
+    };
+  }
+
+  // Mask a list of settings (array form).
+  maskSettingsForClient(settings) {
+    if (!Array.isArray(settings)) return settings;
+    return settings.map(setting => this.maskSettingForClient(setting));
+  }
+
+  // Mask settings grouped by category (object form: { category: { key: setting } }).
+  maskGroupedSettingsForClient(settings) {
+    if (!settings || typeof settings !== 'object') return settings;
+    const masked = {};
+    for (const [category, entries] of Object.entries(settings)) {
+      masked[category] = {};
+      for (const [key, setting] of Object.entries(entries || {})) {
+        masked[category][key] = this.maskSettingForClient(setting);
+      }
+    }
+    return masked;
   }
 
   // Generate a unique ID for settings
@@ -238,14 +295,7 @@ class SettingsService {
 
   // Check if a setting should be encrypted
   async shouldEncryptSetting(category, key) {
-    const sensitiveKeys = [
-      'amazon_api_key', 'amazon_client_secret',
-      'etsy_api_key', 'etsy_shared_secret',
-      'revolut_api_key', 'revolut_webhook_secret',
-      'smtp_password', 'email_password'
-    ];
-
-    return sensitiveKeys.includes(key);
+    return this.isSensitiveKey(key);
   }
 
   // Log setting changes for audit trail

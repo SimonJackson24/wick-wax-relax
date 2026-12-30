@@ -46,7 +46,9 @@ function requireAdmin(req, res, next) {
 router.get('/', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const settings = await settingsService.getAllSettings();
-    res.json(settings);
+    // SECURITY: never send plaintext secrets to the browser; sensitive
+    // values are replaced with a mask placeholder plus an isSet boolean.
+    res.json(settingsService.maskGroupedSettingsForClient(settings));
   } catch (error) {
     console.error('Error fetching settings:', error);
     res.status(500).json({ error: 'Failed to fetch settings' });
@@ -65,7 +67,8 @@ router.get('/category/:category', authenticateToken, requireAdmin, [
 
     const { category } = req.params;
     const settings = await settingsService.getSettingsByCategory(category);
-    res.json(settings);
+    // SECURITY: mask sensitive values before they reach the browser.
+    res.json(settingsService.maskSettingsForClient(settings));
   } catch (error) {
     console.error('Error fetching category settings:', error);
     res.status(500).json({ error: 'Failed to fetch category settings' });
@@ -90,7 +93,8 @@ router.get('/:category/:key', authenticateToken, requireAdmin, [
       return res.status(404).json({ error: 'Setting not found' });
     }
 
-    res.json(setting);
+    // SECURITY: mask sensitive values before they reach the browser.
+    res.json(settingsService.maskSettingForClient(setting));
   } catch (error) {
     console.error('Error fetching setting:', error);
     res.status(500).json({ error: 'Failed to fetch setting' });
@@ -111,6 +115,20 @@ router.put('/:category/:key', authenticateToken, requireAdmin, [
 
     const { category, key } = req.params;
     const { value } = req.body;
+
+    // SECURITY: the client receives masked sensitive values. If the value
+    // sent back is still the mask placeholder, the field was not changed —
+    // do not overwrite the stored secret with the placeholder.
+    if (settingsService.isMaskedValue(value)) {
+      return res.json({
+        category,
+        key,
+        value,
+        encrypted: settingsService.isSensitiveKey(key),
+        updated: false,
+        unchanged: true
+      });
+    }
 
     // Get existing setting to validate the value
     const existingSetting = await settingsService.getSetting(category, key);
@@ -152,8 +170,17 @@ router.post('/bulk', authenticateToken, requireAdmin, [
 
     const { settings } = req.body;
 
+    // SECURITY: drop entries whose value is still the mask placeholder —
+    // the client did not change them, so the stored secret must not be
+    // overwritten with the placeholder.
+    const changed = settings.filter(setting => !settingsService.isMaskedValue(setting.value));
+
+    if (changed.length === 0) {
+      return res.json({ results: [], updated: 0 });
+    }
+
     // Validate all settings before updating
-    for (const setting of settings) {
+    for (const setting of changed) {
       const existingSetting = await settingsService.getSetting(setting.category, setting.key);
       if (existingSetting && existingSetting.validation_rules) {
         const validation = settingsService.validateSettingValue(setting.value, existingSetting.validation_rules);
@@ -166,7 +193,7 @@ router.post('/bulk', authenticateToken, requireAdmin, [
     }
 
     const results = await settingsService.bulkUpdateSettings(
-      settings,
+      changed,
       req.user.userId,
       req.ip,
       req.headers['user-agent']

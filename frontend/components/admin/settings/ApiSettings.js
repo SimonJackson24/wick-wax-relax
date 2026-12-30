@@ -21,6 +21,12 @@ import {
   Help as HelpIcon
 } from '@mui/icons-material';
 
+// Must match the backend's mask placeholder (settingsService MASK_PLACEHOLDER).
+// The settings endpoint never sends plaintext secrets: sensitive values come
+// back masked, with an isSet boolean. A field left at the mask value is
+// "unchanged" and is not sent back for saving.
+const MASK_PLACEHOLDER = '********';
+
 const ApiSettings = ({ settings, onSettingUpdate, onBulkUpdate, saving }) => {
   const [formData, setFormData] = useState({
     amazon_api_key: settings.api?.amazon_api_key?.value || '',
@@ -82,9 +88,10 @@ const ApiSettings = ({ settings, onSettingUpdate, onBulkUpdate, saving }) => {
   const validateForm = () => {
     const newErrors = {};
 
-    // Validate each API key format if provided
+    // Validate each API key format if provided. Fields still holding the
+    // mask placeholder are unchanged and are not validated.
     Object.keys(formData).forEach(field => {
-      if (formData[field] && !validateApiKey(formData[field], field)) {
+      if (formData[field] && formData[field] !== MASK_PLACEHOLDER && !validateApiKey(formData[field], field)) {
         newErrors[field] = `Invalid ${field.replace(/_/g, ' ')} format`;
       }
     });
@@ -98,11 +105,19 @@ const ApiSettings = ({ settings, onSettingUpdate, onBulkUpdate, saving }) => {
       return;
     }
 
-    const updates = Object.keys(formData).map(key => ({
-      category: 'api',
-      key,
-      value: formData[key]
-    }));
+    // Only send fields the admin actually changed. Masked values mean
+    // "unchanged" — sending them back would overwrite the stored secret.
+    const updates = Object.keys(formData)
+      .filter(key => formData[key] !== MASK_PLACEHOLDER)
+      .map(key => ({
+        category: 'api',
+        key,
+        value: formData[key]
+      }));
+
+    if (updates.length === 0) {
+      return; // Nothing changed.
+    }
 
     await onBulkUpdate(updates);
   };
@@ -200,7 +215,12 @@ const ApiSettings = ({ settings, onSettingUpdate, onBulkUpdate, saving }) => {
                         value={formData[field.key]}
                         onChange={(e) => handleInputChange(field.key, e.target.value)}
                         error={!!errors[field.key]}
-                        helperText={errors[field.key] || field.helperText}
+                        helperText={
+                          errors[field.key]
+                          || (settings.api?.[field.key]?.isSet && formData[field.key] === MASK_PLACEHOLDER
+                            ? 'Currently configured (hidden). Enter a new value to replace it.'
+                            : field.helperText)
+                        }
                         InputProps={{
                           endAdornment: (
                             <InputAdornment position="end">
