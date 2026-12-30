@@ -1,5 +1,5 @@
 const express = require('express');
-const { query, param, validationResult } = require('express-validator');
+const { query, param, body, validationResult } = require('express-validator');
 const jwt = require('jsonwebtoken');
 const analyticsService = require('../services/analyticsService');
 
@@ -197,8 +197,12 @@ router.get('/performance', authenticateToken, requireAdmin, [
 
 // Custom analytics queries
 router.post('/custom', authenticateToken, requireAdmin, [
-  query('queryType').isIn(['user_cohort_analysis', 'product_cross_sell', 'geographic_sales', 'seasonal_trends']),
-  query('parameters').optional().isObject()
+  // SECURITY: validate the request body, not the query string — the handler
+  // reads queryType/parameters from req.body, so validating req.query would
+  // let an attacker satisfy the whitelist via the query string while sending
+  // an arbitrary queryType in the body.
+  body('queryType').isIn(['user_cohort_analysis', 'product_cross_sell', 'geographic_sales', 'seasonal_trends']),
+  body('parameters').optional().isObject()
 ], async (req, res) => {
   try {
     const errors = validationResult(req);
