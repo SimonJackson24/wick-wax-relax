@@ -17,7 +17,6 @@ async function testAuth() {
     const secret = process.env.JWT_SECRET;
 
     console.log('JWT_SECRET from env:', process.env.JWT_SECRET ? 'SET' : 'NOT SET');
-    console.log('Using secret:', secret);
 
     // Create token
     const token = jwt.sign(testPayload, secret, { expiresIn: '15m' });
