@@ -7,10 +7,19 @@ const cacheMiddleware = (ttl = 3600, keyGenerator = null) => {
       return next();
     }
 
-    // Generate cache key
+    // Generate cache key.
+    // SECURITY: the default key must be scoped to the caller's identity.
+    // A URL-only key would store a response produced for one authenticated
+    // user under a key shared by every caller, letting a different user
+    // replay it by requesting the same URL. The JWT payload (see
+    // middleware/auth.js and routes/auth.js) carries userId, email and
+    // isAdmin; include them so each identity gets its own cache entry.
+    const identityScope = req.user
+      ? `u:${req.user.userId || req.user.email || 'unknown'}${req.user.isAdmin ? ':admin' : ''}`
+      : 'anon';
     const cacheKey = keyGenerator
       ? keyGenerator(req)
-      : `api:${req.originalUrl}`;
+      : `api:${identityScope}:${req.originalUrl}`;
 
     try {
       // Try to get from cache
@@ -57,13 +66,16 @@ const cacheKeys = {
   // Category cache key
   categories: (req) => 'categories:all',
 
-  // User profile cache key
-  userProfile: (req) => `user:${req.user?.id || 'anonymous'}:profile`,
+  // User profile cache key.
+  // SECURITY: the JWT payload uses `userId`, not `id` — reading `req.user.id`
+  // always fell back to 'anonymous', so every authenticated user shared one
+  // cache entry (cross-user replay). Scope by the real identity.
+  userProfile: (req) => `user:${req.user?.userId || req.user?.email || 'anonymous'}:profile`,
 
-  // Orders cache key
+  // Orders cache key (same identity scoping as userProfile)
   orders: (req) => {
     const { status, page, limit } = req.query;
-    return `orders:${req.user?.id || 'anonymous'}:${status || 'all'}:${page || 1}:${limit || 20}`;
+    return `orders:${req.user?.userId || req.user?.email || 'anonymous'}:${status || 'all'}:${page || 1}:${limit || 20}`;
   },
 
   // Inventory cache key
