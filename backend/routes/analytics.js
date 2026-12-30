@@ -1,5 +1,5 @@
 const express = require('express');
-const { query, validationResult } = require('express-validator');
+const { query, param, validationResult } = require('express-validator');
 const jwt = require('jsonwebtoken');
 const analyticsService = require('../services/analyticsService');
 
@@ -218,6 +218,9 @@ router.post('/custom', authenticateToken, requireAdmin, [
 
 // Export analytics data
 router.get('/export/:dataType', authenticateToken, requireAdmin, [
+  // SECURITY: whitelist the data type before it reaches the export service
+  // or the Content-Disposition filename (must match analyticsService.exportAnalyticsData)
+  param('dataType').isIn(['sales', 'users', 'products', 'inventory', 'customers']),
   query('format').optional().isIn(['json', 'csv']),
   query('dateFrom').optional().isISO8601(),
   query('dateTo').optional().isISO8601()
