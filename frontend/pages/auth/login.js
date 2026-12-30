@@ -27,6 +27,12 @@ import {
 import { useAuth } from '../../components/AuthContext';
 import MfaChallenge from '../../components/MfaChallenge';
 
+// Only follow redirect targets that are relative paths: values like
+// '//evil.example' or 'https://evil.example' would send the freshly
+// authenticated user to an external site. Same check as pages/account/login.js.
+const isSafeRedirect = (value) =>
+  typeof value === 'string' && /^\/(?!\/)/.test(value);
+
 export default function Login() {
   const theme = useTheme();
   const router = useRouter();
@@ -107,14 +113,14 @@ export default function Login() {
 
         if (isAdmin) {
           const adminRedirect = router.query.redirect;
-          if (adminRedirect && adminRedirect.startsWith('/admin')) {
+          if (isSafeRedirect(adminRedirect) && adminRedirect.startsWith('/admin')) {
             redirectTo = adminRedirect;
           } else {
             redirectTo = '/admin';
           }
         } else {
           const userRedirect = router.query.redirect;
-          if (userRedirect) {
+          if (isSafeRedirect(userRedirect)) {
             redirectTo = userRedirect;
           } else {
             redirectTo = '/account/profile';
@@ -159,7 +165,7 @@ export default function Login() {
     setMfaChallenge(null);
     setTimeout(() => {
       const adminRedirect = router.query.redirect;
-      if (adminRedirect && adminRedirect.startsWith('/admin')) {
+      if (isSafeRedirect(adminRedirect) && adminRedirect.startsWith('/admin')) {
         router.push(adminRedirect);
       } else {
         router.push(isAdmin ? '/admin' : '/account/profile');
