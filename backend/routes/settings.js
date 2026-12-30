@@ -1,6 +1,6 @@
 const express = require('express');
 const jwt = require('jsonwebtoken');
-const { body, param, validationResult } = require('express-validator');
+const { body, param, query, validationResult } = require('express-validator');
 const settingsService = require('../services/settingsService');
 
 const router = express.Router();
@@ -209,7 +209,10 @@ router.delete('/:category/:key', authenticateToken, requireAdmin, [
 // Get audit trail for a setting
 router.get('/:category/:key/audit', authenticateToken, requireAdmin, [
   param('category').isIn(['shipping', 'payment', 'api', 'email', 'notifications', 'general']),
-  param('key').isString().notEmpty()
+  param('key').isString().notEmpty(),
+  // SECURITY: bound the audit trail size; reject non-integer / out-of-range
+  // values before the service is called. Optional so the default (50) still works.
+  query('limit').optional().isInt({ min: 1, max: 500 })
 ], async (req, res) => {
   try {
     const errors = validationResult(req);
