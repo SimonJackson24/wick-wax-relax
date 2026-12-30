@@ -4,6 +4,7 @@ const rateLimit = require('express-rate-limit');
 const pushService = require('../services/pushService');
 const { body, validationResult } = require('express-validator');
 const { authenticateToken, requireAdminMfa } = require('../middleware/auth');
+const { query } = require('../config/database');
 
 // Per-IP rate limit on subscription endpoints. Without this, a single client
 // can spam thousands of fake push endpoints and bloat the database.
@@ -86,9 +87,11 @@ router.post('/test', authenticateToken, requireAdminMfa, [
 });
 
 // Send order status update notification
-router.post('/order-status', [
-  body('userId').isString(),
-  body('orderId').isString(),
+// SECURITY: the target user is the authenticated caller, never req.body.userId.
+// An unauthenticated or non-owner caller must not be able to trigger a push
+// for an arbitrary userId/orderId.
+router.post('/order-status', authenticateToken, [
+  body('orderId').isUUID(),
   body('status').isString()
 ], async (req, res) => {
   try {
@@ -97,7 +100,18 @@ router.post('/order-status', [
       return res.status(400).json({ errors: errors.array() });
     }
 
-    const { userId, orderId, status } = req.body;
+    const { orderId, status } = req.body;
+    const userId = req.user.userId;
+
+    // Ownership check: only the order's owner (or an admin) may trigger a
+    // status push for it. Parameterised query — same pattern as orders.js.
+    const order = await query('SELECT user_id FROM orders WHERE id = ? LIMIT 1', [orderId]);
+    if (order.rows.length === 0) {
+      return res.status(404).json({ error: 'Order not found' });
+    }
+    if (order.rows[0].user_id !== userId && !req.user.isAdmin) {
+      return res.status(403).json({ error: 'Access denied to this order' });
+    }
 
     await pushService.sendOrderStatusUpdate(userId, orderId, status);
 
@@ -109,8 +123,9 @@ router.post('/order-status', [
 });
 
 // Send product availability notification
-router.post('/product-available', [
-  body('userId').isString(),
+// SECURITY: notifications go only to the authenticated caller's own id —
+// body.userId is no longer trusted, so nobody can target arbitrary accounts.
+router.post('/product-available', authenticateToken, [
   body('productName').isString()
 ], async (req, res) => {
   try {
@@ -119,7 +134,8 @@ router.post('/product-available', [
       return res.status(400).json({ errors: errors.array() });
     }
 
-    const { userId, productName } = req.body;
+    const { productName } = req.body;
+    const userId = req.user.userId;
 
     await pushService.sendProductAvailableNotification(userId, productName);
 
