@@ -179,14 +179,22 @@ app.use(
   require('./routes/webhooks')
 );
 
+// The Royal Mail webhook (routes/tracking.js) verifies an HMAC signature
+// over the raw bytes, so it needs the unparsed body too — same reason as
+// /api/webhooks above.
+app.use('/api/tracking/webhook', express.raw({ type: '*/*', limit: '10kb' }));
+
 // JSON parser is applied to every other route. The 10MB default is fine for
 // product admin (image metadata) but is far too large for an API that
 // otherwise returns < 100 KB responses — tighten to 1 MB.
 app.use((req, res, next) => {
-  if (req.path.startsWith('/api/webhooks')) return next();
+  if (req.path.startsWith('/api/webhooks') || req.path.startsWith('/api/tracking/webhook')) return next();
   express.json({ limit: '1mb' })(req, res, next);
 });
-app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+app.use((req, res, next) => {
+  if (req.path.startsWith('/api/tracking/webhook')) return next();
+  express.urlencoded({ extended: true, limit: '1mb' })(req, res, next);
+});
 
 // Body-parser errors (malformed JSON, oversized payload) must surface as
 // 4xx, not fall through to the generic 500 handler. Without this, a

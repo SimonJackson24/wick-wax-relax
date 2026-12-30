@@ -33,6 +33,7 @@ const EXEMPT_PATHS = [
   // cookie exists yet. The mfaToken itself is the proof of possession.
   /^\/api\/auth\/mfa\/(enroll-start|enroll-verify|verify)/,
   /^\/api\/webhooks\//,        // Webhooks sign themselves.
+  /^\/api\/tracking\/webhook\//, // Carrier webhooks (Royal Mail) sign themselves with a shared-secret HMAC.
   /^\/api\/debug\//,            // Debug endpoints are gated by NODE_ENV elsewhere.
 ];
 
