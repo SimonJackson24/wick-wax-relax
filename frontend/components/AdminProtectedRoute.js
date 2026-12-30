@@ -7,14 +7,6 @@ const AdminProtectedRoute = ({ children }) => {
   const { user, loading, isAuthenticated } = useAuth();
   const router = useRouter();
 
-  // Debug logging
-  console.log('AdminProtectedRoute Debug:', {
-    user,
-    loading,
-    isAuthenticated,
-    isAdmin: user && (user.is_admin === 1 || user.isAdmin === true)
-  });
-
   // Show loading spinner while checking authentication
   if (loading) {
     return (
@@ -51,7 +43,6 @@ const AdminProtectedRoute = ({ children }) => {
 
   // Check if user is admin
   const isAdmin = user && (user.is_admin === 1 || user.isAdmin === true);
-  console.log('AdminProtectedRoute Debug: isAdmin check result:', isAdmin);
 
   // Show access denied if not admin
   if (!isAdmin) {
@@ -70,9 +61,6 @@ const AdminProtectedRoute = ({ children }) => {
         <Typography variant="body1" align="center">
           You don't have permission to access this page.
           Please contact an administrator if you believe this is an error.
-        </Typography>
-        <Typography variant="body2" sx={{ mt: 2 }}>
-          Debug info: User object = {JSON.stringify(user, null, 2)}
         </Typography>
       </Box>
     );
