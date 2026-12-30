@@ -43,6 +43,7 @@ import {
 } from '@mui/icons-material';
 import ClpLabelKit from '../../components/admin/ClpLabelKit';
 import { parseClpSheet } from '../../utils/clpParser';
+import { validateImageFiles } from '../../utils/imageUploadValidation';
 import AdminLayout from '../../components/AdminLayout';
 import AdminProtectedRoute from '../../components/AdminProtectedRoute';
 import axios from 'axios';
@@ -304,6 +305,15 @@ const AdminProducts = () => {
   const handleImageUpload = async (event) => {
     const files = Array.from(event.target.files);
     if (files.length === 0) return;
+
+    // Never forward unvalidated files to /api/upload/product-images: check
+    // MIME type, size and count before anything is appended to the Form.
+    const validationErrors = validateImageFiles(files);
+    if (validationErrors.length) {
+      setError(validationErrors.join(' '));
+      event.target.value = ''; // let the same selection be re-picked
+      return;
+    }
 
     setImageUploading(true);
     try {
