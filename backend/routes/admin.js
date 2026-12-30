@@ -276,8 +276,16 @@ router.get('/users/:id', authenticateToken, requireAdmin, async (req, res) => {
 });
 
 // Update user (Admin only)
-router.patch('/users/:id', authenticateToken, requireAdmin, async (req, res) => {
+router.patch('/users/:id', authenticateToken, requireAdmin, [
+  body('name').isString().trim().isLength({ min: 1, max: 255 }),
+  body('isAdmin').isBoolean()
+], async (req, res) => {
   try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+
     const { id } = req.params;
     const { name, isAdmin } = req.body;
 
@@ -568,8 +576,9 @@ router.get('/webhooks', authenticateToken, requireAdmin, async (req, res) => {
 });
 
 // Replay: re-dispatch a stored delivery through the same processing
-// path (signature already validated at receipt; replay re-runs business
-// logic — handlers are idempotent via the idempotency middleware scope).
+// path. Only deliveries whose signature was validated at receipt
+// (signature_valid = true) may be replayed; replay re-runs business
+// logic — handlers are idempotent via the idempotency middleware scope.
 router.post('/webhooks/:id/replay', authenticateToken, requireAdmin, [
   param('id').isUUID()
 ], async (req, res) => {
@@ -580,7 +589,7 @@ router.post('/webhooks/:id/replay', authenticateToken, requireAdmin, [
     }
 
     const delivery = await query(
-      'SELECT id, source, event_type, payload FROM webhook_deliveries WHERE id = $1',
+      'SELECT id, source, event_type, payload, status, signature_valid FROM webhook_deliveries WHERE id = $1',
       [req.params.id]
     );
     if (delivery.rows.length === 0) {
@@ -590,14 +599,21 @@ router.post('/webhooks/:id/replay', authenticateToken, requireAdmin, [
     if (row.source !== 'revolut') {
       return res.status(400).json({ error: `Replay not supported for source ${row.source}` });
     }
+    // SECURITY: only deliveries whose signature was verified at receipt may
+    // be replayed. A delivery stored after a failed signature check
+    // (signature_valid = false) carries an unverified payload — executing it
+    // as trusted business logic would let an attacker's data drive orders.
+    if (row.signature_valid !== true) {
+      return res.status(400).json({ error: 'Replay refused: delivery signature was not verified' });
+    }
 
     const revolutService = require('../services/revolut');
     await revolutService.handleWebhookEvent(row.event_type, row.payload);
 
     await query(
       `INSERT INTO webhook_deliveries (source, event_type, payload, status, signature_valid)
-       VALUES ($1, $2, $3::jsonb, 'PROCESSED', TRUE)`,
-      ['revolut', `${row.event_type} (replay of ${row.id})`, JSON.stringify(row.payload)]
+       VALUES ($1, $2, $3::jsonb, 'PROCESSED', $4)`,
+      ['revolut', `${row.event_type} (replay of ${row.id})`, JSON.stringify(row.payload), row.signature_valid]
     );
 
     res.json({ success: true, replayed: row.id });
