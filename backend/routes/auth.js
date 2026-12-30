@@ -77,7 +77,11 @@ const authRateLimit = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   skipSuccessfulRequests: true,
-  keyGenerator: (req) => `${req.ip}-${req.body.email || 'unknown'}`
+  // Key on client IP alone. The raw `email` from the request body is
+  // attacker-controlled and is read before validation runs, so keying on it
+  // lets an attacker send a different email on every request and get a fresh
+  // attempt budget each time — unlimited password guessing from one IP.
+  keyGenerator: (req) => req.ip
 });
 
 const passwordResetRateLimit = rateLimit({
@@ -89,7 +93,10 @@ const passwordResetRateLimit = rateLimit({
   },
   standardHeaders: true,
   legacyHeaders: false,
-  keyGenerator: (req) => `${req.ip}-${req.body.email || 'unknown'}`
+  // Key on client IP alone — see authRateLimit above. Keying on the raw,
+  // unvalidated `email` body field lets an attacker rotate the value to
+  // reset the budget on every request.
+  keyGenerator: (req) => req.ip
 });
 
 function getSecureCookieOptions(maxAge) {
@@ -409,8 +416,10 @@ router.post('/mfa/enroll-verify', authRateLimit, requireMfaToken, [
       process.env.JWT_SECRET,
       { expiresIn: '15m', algorithm: 'HS256' }
     );
+    // The refresh token records that THIS session proved a TOTP code, so the
+    // /refresh endpoint can carry the claim forward instead of assuming it.
     const refreshToken = jwt.sign(
-      { userId: user.id, email: user.email },
+      { userId: user.id, email: user.email, mfaCompleted: true },
       process.env.JWT_REFRESH_SECRET,
       { expiresIn: '7d', algorithm: 'HS256' }
     );
@@ -491,8 +500,10 @@ router.post('/mfa/verify', authRateLimit, requireMfaToken, [
       process.env.JWT_SECRET,
       { expiresIn: '15m', algorithm: 'HS256' }
     );
+    // The refresh token records that THIS session proved a TOTP code, so the
+    // /refresh endpoint can carry the claim forward instead of assuming it.
     const refreshToken = jwt.sign(
-      { userId: user.id, email: user.email },
+      { userId: user.id, email: user.email, mfaCompleted: true },
       process.env.JWT_REFRESH_SECRET,
       { expiresIn: '7d', algorithm: 'HS256' }
     );
@@ -722,7 +733,7 @@ router.post('/refresh', async (req, res) => {
     // used it once, or an attacker replayed a stolen one). In that case we
     // invalidate the entire session family for this user.
     const newRefreshToken = jwt.sign(
-      { userId: decoded.userId, email: decoded.email, generation: Date.now() },
+      { userId: decoded.userId, email: decoded.email, generation: Date.now(), mfaCompleted: decoded.mfaCompleted === true },
       process.env.JWT_REFRESH_SECRET,
       { expiresIn: '7d', algorithm: 'HS256' }
     );
@@ -758,12 +769,17 @@ router.post('/refresh', async (req, res) => {
     const user = userResult.rows[0];
 
     // mfaCompleted on the access token reflects whether the *current login*
-    // went through TOTP. Admins always do so (login enforces it). Non-admins
-    // always have it true (they never had to do MFA). We carry it forward
-    // so an admin does not have to re-enter TOTP every 15 minutes when the
-    // access token rotates — they only re-MFA at the 7-day refresh rotation.
+    // went through TOTP. It is DERIVED, never assumed: a session that never
+    // proved a TOTP code must not receive a token asserting completed MFA.
+    // Users without MFA enabled (non-admins) never had to prove it, so they
+    // get true; users with MFA enabled only get it when the presented refresh
+    // token carries the mfaCompleted claim recorded at MFA verification (and
+    // carried forward on rotation). This keeps admins from re-entering TOTP
+    // every 15 minutes while ensuring a refresh token from a session that
+    // never passed TOTP cannot mint an admin-privileged token.
+    const mfaCompleted = !user.mfa_enabled || decoded.mfaCompleted === true;
     const newAccessToken = jwt.sign(
-      { userId: user.id, email: user.email, isAdmin: user.is_admin === true, mfaCompleted: true },
+      { userId: user.id, email: user.email, isAdmin: user.is_admin === true, mfaCompleted },
       process.env.JWT_SECRET,
       { expiresIn: '15m', algorithm: 'HS256' }
     );
