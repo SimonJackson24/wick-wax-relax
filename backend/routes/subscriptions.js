@@ -37,6 +37,18 @@ function authenticateToken(req, res, next) {
   });
 }
 
+// SECURITY: Build a new object containing only whitelisted keys present in the source,
+// so client-supplied extra fields (userId, status, pricing, billing dates, etc.) are dropped.
+function pickAllowedFields(source, allowedFields) {
+  const picked = {};
+  for (const field of allowedFields) {
+    if (Object.prototype.hasOwnProperty.call(source, field)) {
+      picked[field] = source[field];
+    }
+  }
+  return picked;
+}
+
 // Admin middleware
 function requireAdmin(req, res, next) {
   if (!req.user || !req.user.isAdmin) {
@@ -164,7 +176,11 @@ router.post('/', authenticateToken, [
       return res.status(400).json({ errors: errors.array() });
     }
 
-    const subscriptionData = req.body;
+    // SECURITY: Whitelist allowed fields so a signed-in user cannot set
+    // fields they should not control (status, userId, pricing, billing dates).
+    const subscriptionData = pickAllowedFields(req.body, [
+      'planId', 'productId', 'variantId', 'shippingAddress'
+    ]);
 
     // Validate subscription data
     const validation = validateSubscriptionData(subscriptionData);
@@ -213,7 +229,11 @@ router.patch('/:subscriptionId', authenticateToken, [
     }
 
     const { subscriptionId } = req.params;
-    const updateData = req.body;
+    // SECURITY: Whitelist permitted update fields so a user cannot patch
+    // arbitrary columns (userId, pricing, billing dates) on their subscription.
+    const updateData = pickAllowedFields(req.body, [
+      'planId', 'productId', 'variantId', 'shippingAddress', 'status'
+    ]);
 
     // Validate shipping address if provided
     if (updateData.shippingAddress) {
