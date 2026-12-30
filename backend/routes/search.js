@@ -1,7 +1,7 @@
 const express = require('express');
 const { body, param, query, validationResult } = require('express-validator');
 const searchService = require('../services/searchService');
-const { authenticateToken, requireAdmin } = require('../middleware/auth');
+const { authenticateToken, optionalAuth, requireAdmin } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -183,20 +183,22 @@ router.get('/related/:productId', [
   }
 });
 
-router.post('/analytics/log', [
+router.post('/analytics/log', optionalAuth, [
   body('query').trim().isLength({ min: 1 }),
   body('resultsCount').isInt({ min: 0 }),
-  body('filters').optional().isObject(),
-  body('userId').optional().isUUID(),
-  body('sessionId').optional().trim()
+  body('filters').optional().isObject()
 ], async (req, res) => {
   try {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
       return res.status(400).json({ errors: errors.array() });
     }
-    const { query, resultsCount, filters, userId, sessionId } = req.body;
-    await searchService.logSearch(query, resultsCount, filters, userId, sessionId);
+    const { query, resultsCount, filters } = req.body;
+    // SECURITY: userId and sessionId are derived from the authenticated
+    // session (optionalAuth attaches req.user when a valid token is
+    // present) and the server-side session — never from the request body,
+    // which any unauthenticated caller controls (mass assignment / spoofing).
+    await searchService.logSearch(query, resultsCount, filters, req.user?.userId, req.sessionID);
     res.json({ success: true, message: 'Search logged successfully' });
   } catch (error) {
     console.error('Search analytics log error:', error);
