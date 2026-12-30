@@ -87,6 +87,26 @@ describe('Settings endpoint masks sensitive values', () => {
     expect(response.body.isSet).toBe(true);
   });
 
+  test('GET /export/all never returns plaintext secrets in the downloaded file', async () => {
+    jest.spyOn(settingsService, 'exportSettings').mockResolvedValue([
+      { key: 'amazon_api_key', value: SECRET, encrypted: true },
+      { key: 'smtp_password', value: SECRET, encrypted: true },
+      { key: 'siteName', value: 'Wick Wax Relax', encrypted: false }
+    ]);
+
+    const response = await request(app)
+      .get('/api/admin/settings/export/all')
+      .set('Authorization', adminAuth)
+      .expect(200);
+
+    expect(JSON.stringify(response.body)).not.toContain(SECRET);
+    expect(response.body[0].value).toBe('********');
+    expect(response.body[0].isSet).toBe(true);
+    expect(response.body[1].value).toBe('********');
+    // Non-sensitive settings pass through untouched.
+    expect(response.body[2].value).toBe('Wick Wax Relax');
+  });
+
   test('PUT with the mask placeholder does not overwrite the stored secret', async () => {
     const setSetting = jest.spyOn(settingsService, 'setSetting').mockResolvedValue({});
     jest.spyOn(settingsService, 'getSetting').mockResolvedValue(null);

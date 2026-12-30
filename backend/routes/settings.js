@@ -271,7 +271,9 @@ router.get('/export/all', authenticateToken, requireAdmin, async (req, res) => {
 
     res.setHeader('Content-Type', 'application/json');
     res.setHeader('Content-Disposition', 'attachment; filename="platform-settings-export.json"');
-    res.json(settings);
+    // SECURITY: exportSettings() decrypts sensitive values; never send the
+    // plaintext secrets to the browser. Mask them like every other read route.
+    res.json(settingsService.maskSettingsForClient(settings));
   } catch (error) {
     console.error('Error exporting settings:', error);
     res.status(500).json({ error: 'Failed to export settings' });
